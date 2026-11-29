@@ -190,6 +190,10 @@
   <TraderShipsOrderArrived>預訂的貨物到了：{FACTION} 送來了 {THING} ×{COUNT}。</TraderShipsOrderArrived>
   <TraderShipsOrderFailed>這筆訂單無法履約，已退還定金 {DEPOSIT} 銀。</TraderShipsOrderFailed>
   <TraderShipsOrderFailedRefund>訂單建立失敗，定金 {DEPOSIT} 銀已全額退回。</TraderShipsOrderFailedRefund>
+  <TraderShipsOrderSearchPlaceholder>搜尋貨物（名稱或 defName）</TraderShipsOrderSearchPlaceholder>
+  <TraderShipsOrderSearchHits>顯示 {SHOWN} / {TOTAL}</TraderShipsOrderSearchHits>
+  <TraderShipsOrderNoMatch>沒有符合的貨物。</TraderShipsOrderNoMatch>
+  <TraderShipsOrderGeneNote>基因商的貨：每一件都是獨立的基因包，內容隨機生成，價格依基因含量估算。</TraderShipsOrderGeneNote>
   <TraderShipsDispatchStandalone>獨立商船</TraderShipsDispatchStandalone>
   <TraderShipsDispatchStandaloneDesc>其它模組自帶的軌道商船</TraderShipsDispatchStandaloneDesc>
   <TraderShipsDispatchStandaloneHint>不屬於任何派系，因此沒有好感折扣。呼叫費按原價。</TraderShipsDispatchStandaloneHint>

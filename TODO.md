@@ -221,6 +221,42 @@ VDF 结构自检）已在查完后删除，没有留在仓库里。下面这些�
 | 3.4 | 订一件不可堆叠的家具 | 数量被夹在 5 以内，船上数量正确 |
 | 3.5 | 把停靠位占满（设 `maxLandedShips` = 1 并先叫一艘）后再等订单 | 订单**不丢**、定金不退、顺延一天 |
 | 3.6 | 银两不足以付定金时点确认 | 提示银不足，不扣钱、不建单 |
+| 3.7 | 开预订窗口，在搜索框输入货物名的一部分 | 列表实时过滤，右侧显示 `显示 M / N`；点 `×` 清空后恢复全表 |
+| 3.8 | 搜索状态下勾完货，再把搜索词改成把那一行过滤掉，然后确认 | 订的那件货**仍然下单**（Confirm 扫的是全目录，不是可见行） |
+| 3.9 | 选一个装了 Odyssey 的派系，开预订窗口 | 目录里能看到原版 `Orbital_*` 商船卖的货（例如 `component`、`medicine`） |
+| 3.10 | 订 `genepack`（装了 BioTech 才会出现） | 单价远高于 100 银；到货后船上是**带基因**的基因包，不是空壳 |
+| 3.11 | 基因包数量填 9999 | 被夹在 20 以内，到货数量正确 |
+
+> 3.7~3.11 是 2026-11-29 新增「搜索框 + 基因商货物」的验收项，**全部待实机测**。
+
+## 二·七、2026-11-29 预订货物：搜索框 + 基因商货物（已改，未测）
+
+需求：预订货物窗口加搜索框；把 Gene Trader 的商船货接进来。
+
+### 改了什么
+
+| 文件 | 改动 |
+| --- | --- |
+| `Source/VanillaTraderKinds.cs`（新） | 反射读原版 `StockGenerator_SingleDef.thingDef`，建「船型 → 可预订货」旁表；懒建，不动原版 def |
+| `Source/GeneShipping.cs`（新） | 判基因容器、造带基因的实例、按基因含量估价 |
+| `Source/Dialog_OrderGoods.cs` | 搜索框（过滤 + 清空 + 计数）、`lines`/`visible` 双列表、基因货独立条目、`Confirm` 加空单退款闸 |
+| `Source/GameComponent_ShipOrders.cs` | 基因货逐个造实例；`Stocks()` 也问旁表；交付/退款改「先标记后统一摘表」 |
+| `Source/FactionShipGenerator.cs` | `Generate()` 末尾调 `VanillaTraderKinds.EnsureAll()` |
+| `Languages/*` | 新增 4 个 key（搜索占位、命中计数、无匹配、基因说明） |
+
+### 审查发现并已修
+
+- **P0** `DeliverDueOrders` 在遍历 `orders` 时 `orders.RemoveAll` / `RefundAndDrop → RemoveAt`，下标失效会漏掉剩余的到期订单（表现为"钱扣了船不来"）。改为 `completed` / `dropped` 两个待删表，本轮末尾 `FlushDropped()` 统一摘。
+- **P0** `VanillaTraderKinds` 原本在静态构造器里 `EnsureAll()`，那时 `TraderShipsAuto_*` 还没注册进 `DefDatabase`，本模组自己的船会漏。改为懒建 + `Generate()` 末尾补一遍。
+- **P1** `def.uiIcon` 可能不是 `Texture2D`，`DrawTextureFitted` 对非 `Texture2D` 每趟 new 包装且不释放 → 400 行持续显存泄漏。新增 `SafeIcon()` 只接受 `Texture2D`，否则走灰框。
+- **P1** `DrawSearchBar` 每帧 `Translate` + 两次 `Named()` → 计数文本改在 `RebuildVisible` 里算一次，存 `hitsLabel`。
+- **P1** `CanShip` 建表时对每件原版商品 `MakeThing` + `Destroy`（1000~2000 次），改为纯静态判据（`category` / `stackLimit` / `texPath`）。
+
+### 记为误报（不要再修）
+
+- 「`Truncate` 的全局缓存会常驻 400+ 字符串」：窗口一关 `Line` 对象就没人引用，`GenText` 那份缓存是原版行为，本模组不背这个改动。
+- 「`RebuildVisible` 每键全表 400 行 `IndexOf` 太慢」：单次重建 < 0.5ms，且只在按键时发生，改成缓存小写会多 400 份常驻字符串，不划算。
+- 「`EstimatedValuePerPackage` 在每帧路径里」：`MakeGeneLine` 只在构造期调用，`AverageGeneValue()` 有缓存，不是每帧。
 
 ### 第 4 步：行为细节
 

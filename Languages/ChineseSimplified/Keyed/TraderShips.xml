@@ -195,6 +195,10 @@
   <TraderShipsOrderArrived>预订的货物到了：{FACTION} 送来了 {THING} ×{COUNT}。</TraderShipsOrderArrived>
   <TraderShipsOrderFailed>这笔订单无法履约，已退还定金 {DEPOSIT} 银。</TraderShipsOrderFailed>
   <TraderShipsOrderFailedRefund>订单创建失败，定金 {DEPOSIT} 银已全额退回。</TraderShipsOrderFailedRefund>
+  <TraderShipsOrderSearchPlaceholder>搜索货物（名称或 defName）</TraderShipsOrderSearchPlaceholder>
+  <TraderShipsOrderSearchHits>显示 {SHOWN} / {TOTAL}</TraderShipsOrderSearchHits>
+  <TraderShipsOrderNoMatch>没有匹配的货物。</TraderShipsOrderNoMatch>
+  <TraderShipsOrderGeneNote>基因商的货：每一件都是独立的基因包，内容随机生成，价值按基因含量估算。</TraderShipsOrderGeneNote>
   <TraderShipsDispatchStandalone>独立商船</TraderShipsDispatchStandalone>
   <TraderShipsDispatchStandaloneDesc>其它模组自带的轨道商船</TraderShipsDispatchStandaloneDesc>
   <TraderShipsDispatchStandaloneHint>不属于任何派系，因此没有好感折扣。呼叫费按原价。</TraderShipsDispatchStandaloneHint>

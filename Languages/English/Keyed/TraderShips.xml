@@ -195,6 +195,10 @@
   <TraderShipsOrderArrived>Your order has landed: {THING} x{COUNT} from {FACTION}.</TraderShipsOrderArrived>
   <TraderShipsOrderFailed>The order could not be fulfilled. The {DEPOSIT} silver deposit has been refunded.</TraderShipsOrderFailed>
   <TraderShipsOrderFailedRefund>The order could not be created; the {DEPOSIT} silver deposit has been refunded in full.</TraderShipsOrderFailedRefund>
+  <TraderShipsOrderSearchPlaceholder>Search goods (name or defName)</TraderShipsOrderSearchPlaceholder>
+  <TraderShipsOrderSearchHits>Showing {SHOWN} / {TOTAL}</TraderShipsOrderSearchHits>
+  <TraderShipsOrderNoMatch>No matching goods.</TraderShipsOrderNoMatch>
+  <TraderShipsOrderGeneNote>Gene trader stock: every item is a separate genepack with randomly generated genes; the price is estimated from its genetic content.</TraderShipsOrderGeneNote>
   <TraderShipsDispatchStandalone>Independent traders</TraderShipsDispatchStandalone>
   <TraderShipsDispatchStandaloneDesc>Orbital traders added by other mods</TraderShipsDispatchStandaloneDesc>
   <TraderShipsDispatchStandaloneHint>Belongs to no faction, so there is no goodwill discount. The call fee is the base price.</TraderShipsDispatchStandaloneHint>

@@ -116,20 +116,25 @@ namespace TraderShips
             int now = Find.TickManager.TicksGame;
             Dictionary<string, List<ShipOrder>> groups = null;
 
+            // 本轮要摘掉的条目（含"过期未成交"这类直接判死的）。
+            // 先收集、本轮末尾统一 RemoveAll：这个 for 循环还在按 i 读 orders[i]。
+            dropped.Clear();
+
             for (int i = orders.Count - 1; i >= 0; i--)
             {
                 ShipOrder order = orders[i];
                 if (order == null)
                 {
-                    orders.RemoveAt(i);
-                    InvalidateSchedule();
+                    // 空条目可以直接丢，不涉及别人的下标：它自己就是 null，
+                    // 摘掉之后 i 只往前走一位，不会重复访问。
+                    dropped.Add(order);
                     continue;
                 }
 
                 // 数量被外部改成 0/负数的坏数据：塞不进任何货，也不能让它永远顺延。
                 if (order.count <= 0)
                 {
-                    orders.RemoveAt(i);
+                    dropped.Add(order);
                     continue;
                 }
 
@@ -166,11 +171,18 @@ namespace TraderShips
                 bucket.Add(order);
             }
 
-            if (groups == null) return;
+            if (groups == null)
+            {
+                // 没有任何一单能派船，但本轮可能已经攒了要摘的坏数据。
+                FlushDropped();
+                return;
+            }
 
             // 本轮已经派出去的船也要算进停靠位：天降动画期间船还没生成，
             // CountLandedShips 看不到它们，不自己数就会出现"上限 2 条，一次落 5 条"。
             int pending = 0;
+
+            completed.Clear();
 
             foreach (List<ShipOrder> bucket in groups.Values)
             {
@@ -184,6 +196,26 @@ namespace TraderShips
                     break;
                 }
             }
+
+            // 交付成功的订单统一在这里摘掉，见 DeliverGroup 里的说明。
+            FlushDropped();
+        }
+
+        /// <summary>
+        /// 把本轮标记的"已交付 / 已作废"统一从 orders 里摘掉。
+        ///
+        /// 两边都只在遍历结束后调用 —— 遍历中途改 orders 会让下标失效，
+        /// 剩下的订单被跳过，表现是"钱扣了，船永远不来"。
+        /// </summary>
+        private void FlushDropped()
+        {
+            if (completed.Count == 0 && dropped.Count == 0) return;
+
+            orders.RemoveAll(o => o == null || completed.Contains(o) || dropped.Contains(o));
+
+            completed.Clear();
+            dropped.Clear();
+            InvalidateSchedule();
         }
 
         /// <summary>
@@ -267,30 +299,49 @@ namespace TraderShips
                     MessageTypeDefOf.PositiveEvent, false);
             }
 
-            orders.RemoveAll(o => o == null || bucket.Contains(o));
+            // 标记待删，不在遍历中途真的改表。
+            //
+            // DeliverDueOrders 的 for 循环在拿 orders[i]，这里直接 RemoveAll
+            // 会把下标挪走，循环里剩下的订单就被跳过或漏读 ——
+            // 表现是"订了货，钱扣了，船再也不来"。统一放到本轮末尾清理。
+            completed.AddRange(bucket);
             InvalidateSchedule();
             return true;
         }
+
+        /// <summary>本轮已成功交付、待从 orders 里摘掉的条目。</summary>
+        private readonly List<ShipOrder> completed = new List<ShipOrder>();
 
         /// <summary>
         /// 把 count 件货塞进货舱。
         ///
         /// 有同 def 同材质的堆叠就直接加数量：这艘船本来就卖这件货（订单目录就是从它的
         /// 供货单里读出来的），再单独开一堆，玩家会在交易窗里看到两条一模一样的商品。
+        ///
+        /// 基因包 / 异种胚是例外：它们的价值全在实例里的 GeneSet，
+        /// 走 GeneShipping.MakeGeneThing 逐个造，既不并堆也不共用实例。
         /// </summary>
         private static bool StockInto(ThingOwner hold, ThingDef thing, int count)
         {
             if (hold == null || thing == null || count <= 0) return false;
 
+            if (GeneShipping.IsGeneCarrier(thing)) return StockGenesInto(hold, thing, count);
+
             ThingDef stuff = StuffFor(thing);
             int remaining = count;
+
+            // 单堆上限要在这里自己压一遍，不能信任界面传下来的 count：
+            // 订单是跨存档活着的，界面那道 MaxCountFor 只保证"下单那一刻"合法，
+            // 中间换版本、改 stackLimit、或手改存档都能让 count 超上限，
+            // 而 made.stackCount = chunk 超上限会造出一个非法堆。
+            int stackLimit = Mathf.Max(1, thing.stackLimit);
 
             foreach (Thing existing in hold)
             {
                 if (remaining <= 0) break;
                 if (existing == null || existing.def != thing || existing.Stuff != stuff) continue;
 
-                int room = existing.def.stackLimit - existing.stackCount;
+                int room = stackLimit - existing.stackCount;
                 if (room <= 0) continue;
 
                 int moved = Mathf.Min(room, remaining);
@@ -300,7 +351,7 @@ namespace TraderShips
 
             while (remaining > 0)
             {
-                int chunk = Mathf.Min(remaining, thing.stackLimit > 0 ? thing.stackLimit : remaining);
+                int chunk = Mathf.Min(remaining, stackLimit);
 
                 Thing made = ThingMaker.MakeThing(thing, stuff);
                 if (made == null) return false;
@@ -320,6 +371,42 @@ namespace TraderShips
         }
 
         /// <summary>
+        /// 基因货：逐个造实例。
+        ///
+        /// 不能像普通物品那样"造一个堆、设 stackCount = N"——
+        /// 那样 N 个基因包会共享同一个 GeneSet，玩家一提取就露馅。
+        /// stackLimit 是 1，本来就是一件一个实例。
+        ///
+        /// 上限：单个订单最多 20 个。基因包每个都要跑一次 GenerateGeneSet
+        /// （扫全 GeneDef 表 + 抽权），订 9999 个会在这一个 tick 里卡死游戏。
+        /// </summary>
+        private static bool StockGenesInto(ThingOwner hold, ThingDef thing, int count)
+        {
+            int remaining = Mathf.Min(count, MaxGenePerOrder);
+
+            while (remaining > 0)
+            {
+                Thing made = GeneShipping.MakeGeneThing(thing);
+                if (made == null) break;
+
+                if (!hold.TryAdd(made, false))
+                {
+                    made.Destroy(DestroyMode.Vanish);
+                    break;
+                }
+
+                remaining--;
+            }
+
+            // 一个都没塞进去才算失败。塞了一部分就放行：
+            // 已生成的实例没法退回，而"少几个基因包"比"整单顺延、每次到货又退回去"好。
+            return remaining < count;
+        }
+
+        /// <summary>单个订单的基因包上限，见 StockGenesInto。</summary>
+        internal const int MaxGenePerOrder = 20;
+
+        /// <summary>
         /// 固定材质，和 StockGenerator_ThingDefs 完全一致。
         ///
         /// 两边必须同源：界面上报的单价是按这个材质算的，船上塞的也必须是同一个材质，
@@ -337,9 +424,17 @@ namespace TraderShips
         /// <summary>
         /// 这件货该由哪条船送。
         ///
-        /// 优先用"主题船"：物品属于哪个主题，这个派系平时卖它的就是那条船。
-        /// 手工写 XML 船型的派系没有主题船，退到"真正在卖这件货的船"，
-        /// 最后退到该派系的任意一条船 —— 反正货是我们自己塞进货舱的。
+        /// 口径必须和窗口里的目录完全一致 —— 目录里能订的货，到货时就必须能找到
+        /// 一条愿意送它的船；否则到期只会一路退款，玩家看到的是"订了货，钱退回来，
+        /// 什么也没发生"。
+        ///
+        /// 所以第二段不走 `kind.faction == faction.def`，而是问
+        /// CommsShipRequest.RequestableKinds —— 装了 Odyssey 之后原版 Orbital_* 的
+        /// faction 是 TradersGuild，硬比 faction.def 会让帝国、外域这些派系的
+        /// 原版船订单全部落空。
+        ///
+        /// 顺序：主题船 → 该派系能派的船里真正卖这件货的 → 该派系任意一条船。
+        /// 基因货永远走主题船（基因包会被归到 Exotic，塞进珍宝船说得通）。
         /// </summary>
         private static TraderKindDef KindFor(Faction faction, ThingDef thing)
         {
@@ -349,6 +444,20 @@ namespace TraderShips
                 FactionShipGenerator.DefNameFor(faction.def, FactionShipGenerator.ThemeOf(thing)));
             if (themed != null) return themed;
 
+            Map map = Find.AnyPlayerHomeMap;
+            List<TraderKindDef> requestable = map == null ? null : CommsShipRequest.RequestableKinds(map, faction);
+
+            if (requestable != null)
+            {
+                for (int i = 0; i < requestable.Count; i++)
+                {
+                    if (Stocks(requestable[i], thing)) return requestable[i];
+                }
+
+                if (requestable.Count > 0) return requestable[0];
+            }
+
+            // 兜底：地图还没生成（读档中途）时退到纯 def 层扫描。
             TraderKindDef any = null;
 
             foreach (TraderKindDef kind in DefDatabase<TraderKindDef>.AllDefsListForReading)
@@ -362,14 +471,27 @@ namespace TraderShips
             return any;
         }
 
+        /// <summary>
+        /// 这条船卖不卖这件货。
+        ///
+        /// 本模组的船走 HandlesThingDef；原版手写的船（SingleDef）走
+        /// VanillaTraderKinds 的表 —— 它们没有 StockGenerator_ThingDefs，
+        /// 只看前者的话，原版商船的货永远匹配不到任何一条船，最后落到
+        /// "该派系任意一条船"，可能被派到一条根本不卖这东西的船上去。
+        /// </summary>
         private static bool Stocks(TraderKindDef kind, ThingDef thing)
         {
-            foreach (StockGenerator gen in kind.stockGenerators)
+            if (kind == null || thing == null) return false;
+
+            if (kind.stockGenerators != null)
             {
-                if (gen is StockGenerator_ThingDefs ours && ours.thingDef == thing) return true;
+                foreach (StockGenerator gen in kind.stockGenerators)
+                {
+                    if (gen is StockGenerator_ThingDefs ours && ours.thingDef == thing) return true;
+                }
             }
 
-            return false;
+            return VanillaTraderKinds.Handles(kind, thing);
         }
 
         private static Faction FactionOf(string defName)
@@ -411,8 +533,12 @@ namespace TraderShips
                 order.depositPaid.ToString().Named("DEPOSIT")),
                 MessageTypeDefOf.NegativeEvent, false);
 
-            orders.RemoveAt(index);
+            // 同样只标记，不动表：调用点还在 for 循环里遍历 orders。
+            dropped.Add(order);
         }
+
+        /// <summary>本轮已退款作废、待从 orders 里摘掉的条目。</summary>
+        private readonly List<ShipOrder> dropped = new List<ShipOrder>();
 
         /// <summary>
         /// 落不了地：订单留到明天，不丢。

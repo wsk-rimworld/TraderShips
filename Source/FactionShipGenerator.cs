@@ -197,6 +197,10 @@ namespace TraderShips
             {
                 Log.Message("[TraderShips] Skipped factions: " + string.Join(", ", skipped));
             }
+
+            // 本模组的船型刚才是往 DefDatabase 里现注册的，原版商船的货单旁表
+            // 若在那之前建过就漏了它们。这里补一遍（幂等）。
+            VanillaTraderKinds.EnsureAll();
         }
 
         /// <summary>返回 null 表示"应该自动生成"，否则返回放弃的原因（用于日志）。</summary>

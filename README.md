@@ -84,6 +84,9 @@
 几点设计：
 
 - 目录来自该派系各船型的 `StockGenerator_ThingDefs`，也就是"这些船实际会带什么"——不从全表猜，避免订了货船来了却没有
+- **原版商船也在目录里**：原版 `Orbital_*` 用的是 `StockGenerator_SingleDef`（`thingDef` 是 private 字段），不能直接读，所以由 `VanillaTraderKinds` 反射建一张「船型 → 可预订货物」的旁表。表是懒建的，不改原版 def —— 改了会连带改掉交易窗和估价
+- **窗口顶部有搜索框**：按名称或 defName 过滤，不区分大小写，`×` 一键清空，右侧显示 `显示 M / N`。目录涨到 400+ 行之后，没搜索就只能靠滚轮从头翻到尾
+- **基因商（Gene Trader）的货**：`Genepack` / `Xenogerm` 是"带数据的容器"，def 只有一个、货在实例里。所以目录里给它们单独一条，单价按「def 市值 + 平均基因市值 × 3 × 0.45」估；交货时逐件现造实例（每次 `GenerateGeneSet()` 抽随机基因），单笔上限 **20 件**——再多就是一个 tick 里连跑几千次全表抽权
 - 同派系同船型的多个订单**合成一艘船**，不会为五样货来五艘船
 - 停靠位满、造不出船、坠落物放不下：**不丢单**，顺延一天重试；退还定金失败时也保留订单
 - 定金是前期费用，不抵扣货款
@@ -184,6 +187,9 @@ Source/
 ├── StockGenerator_ThingDefs.cs         按具体 ThingDef 供货（固定材质、不出品质）
 ├── StockGenerator_Pawns.cs             按 PawnKindDef 供货（人才 / 奴隶）
 ├── StockGenerator_BuyCategories.cs     按原版分类 / tradeTag 声明收购范围
+├── VanillaTraderKinds.cs               原版/第三方手写商船的「可预订货物」旁表
+├── GeneShipping.cs                     基因包 / 异种胚：造实例、估价、数量上限
+├── Dialog_OrderGoods.cs                预订货物窗口（搜索 + 基因货）
 ├── CommsShipRequest.cs                 呼叫、定价、银两结算
 ├── ShipPurchase.cs                     买船
 ├── Dialog_TradeDispatch.cs             贸易台主界面（主从式，带缓存）
