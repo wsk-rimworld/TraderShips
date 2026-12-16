@@ -326,9 +326,6 @@ namespace TraderShips
             // Building_Apiary.FlowerAround() 在"从贸易库存直接落地"这种情况下
             // 会空引用，玩家看到的是每 tick 刷满屏红字。
             //
-            // 判断依据是"这个 thingClass 自己声明了 Tick 系列方法"——
-            // 原版家具（床、桌子、雕塑）都不声明，只有带行为的建筑才会，
-            // 所以普通家具仍然能卖，只有真正有副作用的被挡掉。
             if (thing.category == ThingCategory.Building && HasOwnTick(thing))
             {
                 if (Prefs.DevMode)
@@ -343,24 +340,19 @@ namespace TraderShips
             return true;
         }
 
-        /// <summary>临时缓存：一个 thingClass 是否自己声明了 Tick / TickRare / TickLong。</summary>
-        private static readonly Dictionary<Type, bool> ownTickCache = new Dictionary<Type, bool>();
+        private static readonly Dictionary<ThingDef, bool> ownTickCache = new Dictionary<ThingDef, bool>();
+        private static readonly Type[] tickIntervalParameters = { typeof(int) };
 
-        /// <summary>
-        /// 该类是否自己声明了无参的某个 Tick 方法。
-        ///
-        /// 用 GetMethod(name, flags, null, Type.EmptyTypes, null) 而不是
-        /// GetMethod(name, flags)：后者在同名重载时抛 AmbiguousMatchException。
-        /// </summary>
-        private static bool DeclaresNoArgTick(Type type, string name, BindingFlags flags)
+        private static bool HasCustomTick(Type type, Type vanillaBase, string name, Type[] parameters)
         {
             try
             {
-                return type.GetMethod(name, flags, null, Type.EmptyTypes, null) != null;
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+                Type declaringType = type.GetMethod(name, flags, null, parameters, null)?.DeclaringType;
+                return declaringType != null && !declaringType.IsAssignableFrom(vanillaBase);
             }
             catch (AmbiguousMatchException)
             {
-                // 理论上不会走到（已指定参数类型），但兜一下总比让整个生成流程中止好。
                 return true;
             }
         }
@@ -371,35 +363,24 @@ namespace TraderShips
             if (type == null) return false;
 
             bool cached;
-            if (ownTickCache.TryGetValue(type, out cached)) return cached;
+            if (ownTickCache.TryGetValue(thing, out cached)) return cached;
 
-            const BindingFlags flags = BindingFlags.Instance
-                | BindingFlags.Public
-                | BindingFlags.NonPublic
-                | BindingFlags.DeclaredOnly;
+            cached = HasCustomTick(type, typeof(Building), "Tick", Type.EmptyTypes)
+                || HasCustomTick(type, typeof(Building), "TickInterval", tickIntervalParameters)
+                || HasCustomTick(type, typeof(Building), "TickRare", Type.EmptyTypes)
+                || HasCustomTick(type, typeof(Building), "TickLong", Type.EmptyTypes);
 
-            // DeclaredOnly 是关键：继承自 Building 的默认空实现不算，
-            // 只有模组自己写了行为才会命中。
-            //
-            // 必须用带参数类型的重载解析：一个类同时有 Tick() 和 Tick(int) 时，
-            // GetMethod("Tick", flags) 会抛 AmbiguousMatchException，
-            // 而它会被 Generate 的 catch 吞掉 —— 结果整个主题船生成中止、
-            // 所有派系退化成原版轨道船型。这种静默退化极难排查。
-            cached = DeclaresNoArgTick(type, "Tick", flags)
-                || DeclaresNoArgTick(type, "TickRare", flags)
-                || DeclaresNoArgTick(type, "TickLong", flags);
-
-            // 建筑自己没写 Tick，但挂的 ThingComp 可能写了：
-            // ThingWithComps.Tick 会遍历 comps 调 CompTick，蜂房那类崩溃同样会复现。
+            // ThingWithComps also ticks each component in the building's def.
             if (!cached && thing.comps != null)
             {
                 foreach (CompProperties comp in thing.comps)
                 {
                     if (comp == null || comp.compClass == null) continue;
 
-                    if (DeclaresNoArgTick(comp.compClass, "CompTick", flags)
-                        || DeclaresNoArgTick(comp.compClass, "CompTickRare", flags)
-                        || DeclaresNoArgTick(comp.compClass, "CompTickLong", flags))
+                    if (HasCustomTick(comp.compClass, typeof(ThingComp), "CompTick", Type.EmptyTypes)
+                        || HasCustomTick(comp.compClass, typeof(ThingComp), "CompTickInterval", tickIntervalParameters)
+                        || HasCustomTick(comp.compClass, typeof(ThingComp), "CompTickRare", Type.EmptyTypes)
+                        || HasCustomTick(comp.compClass, typeof(ThingComp), "CompTickLong", Type.EmptyTypes))
                     {
                         cached = true;
                         break;
@@ -407,7 +388,7 @@ namespace TraderShips
                 }
             }
 
-            ownTickCache[type] = cached;
+            ownTickCache[thing] = cached;
             return cached;
         }
 

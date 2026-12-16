@@ -61,6 +61,8 @@
 
 **材质与品质**：`StockGenerator_ThingDefs` 用 `GenStuff.DefaultStuffFor` 固定材质、不生成品质，否则一件扎甲会裂成「钢铁 / 陶瓷 / 哥布林合金扎甲」几十条同名变体。
 
+**建筑库存**：按建筑 Def 检查建筑及其组件，排除具有自定义 Tick 行为的建筑，包括 1.7 的间隔 Tick。
+
 **收购范围**：每种船额外挂一个 `StockGenerator_BuyCategories`，用**原版 ThingCategoryDef 与 tradeTag** 声明它收什么。这不是锦上添花——`TraderKindDef.WillTrade` 的实现就是遍历生成器问 `HandlesThingDef`，只挂具体 def 的生成器会让「会购买的物品」只剩白银一项。
 
 ### 兼容其它模组的独立商船
