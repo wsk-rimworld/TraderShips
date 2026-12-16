@@ -661,27 +661,4 @@ namespace TraderShips
             }
         }
     }
-
-    /// <summary>
-    /// Postfix target for FactionDialogMaker.FactionDialogFor(Pawn negotiator, Faction faction).
-    ///
-    /// Deliberately a plain static class with no [HarmonyPatch] attribute: attribute-driven
-    /// patching would make HarmonyLib a hard compile-time (and therefore load-time) dependency.
-    /// See TraderShips.ApplyHarmonyPatches, which binds this reflectively so the mod still
-    /// loads when Harmony is absent.
-    ///
-    /// Vanilla builds the root DiaNode and returns it, so appending to node.options leaves the
-    /// existing options (and anything other mods added to them) untouched.
-    /// </summary>
-    internal static class CommsShipRequestPatches
-    {
-        // Signature must mirror the original exactly:
-        //   public static DiaNode FactionDialogFor(Pawn negotiator, Faction faction)
-        // (FactionDialogMaker.cs:16) — it takes NO Map; the map comes from negotiator.Map.
-        public static void FactionDialogFor_Postfix(DiaNode __result, Pawn negotiator, Faction faction)
-        {
-            // 通讯台不再是主入口（主入口是贸易台），这里收成子菜单。
-            CommsShipRequest.AppendAsSubmenu(__result, negotiator, faction);
-        }
-    }
 }

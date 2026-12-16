@@ -1,0 +1,3 @@
+<Project>
+  <Import Project="$(WorkspaceBuildDir)RimWorld.Mod.targets" Condition="'$(MSBuildProjectName)' == 'TraderShips.Local'" />
+</Project>

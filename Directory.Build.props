@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <WorkspaceBuildDir>$(MSBuildThisFileDirectory)..\..\_workspace\build\</WorkspaceBuildDir>
+    <ModRoot>$(MSBuildThisFileDirectory)</ModRoot>
+    <IsFork>true</IsFork>
+    <DeployFolder>TraderShips-local</DeployFolder>
+    <ModContentDirs>About;Languages;Sounds;Textures</ModContentDirs>
+  </PropertyGroup>
+  <Import Project="$(WorkspaceBuildDir)RimWorld.Mod.props" Condition="'$(MSBuildProjectName)' == 'TraderShips.Local'" />
+</Project>

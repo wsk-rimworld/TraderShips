@@ -110,7 +110,7 @@
 
 手动安装时，把 `About`、`1.7`、`Languages`、`Sounds`、`Textures` 和 `LoadFolders.xml` 复制到 `RimWorld/Mods/` 下的一个文件夹里。
 
-**不需要 Harmony**。它只用于通讯台那个可选入口，缺少时自动降级为「只有独立建筑可用」。
+工作区分支（`local-build`）的 1.7 版本需要 Harmony 3，用于通讯台的包船菜单。使用 `dotnet build Source/local-build/TraderShips.Local.csproj -p:Deploy=false` 编译。
 
 **不需要任何 DLC**。有 Royalty 时飞船会用降落信标作为备选落点。
 
@@ -309,7 +309,7 @@ RimWorld 1.7 用 Ludeon 自研的 **Waylith 引擎**替换了 Unity 与 Mono，�
 | --- | --- |
 | `Designator.DraggableDimensions` 被移除 | 改用 `DrawStyleCategory => DrawStyleCategoryDefOf.Areas` |
 | `Skyfaller` 的动画计时器只剩私有字段 | 改用新的 `GetDrawPositionAndRotation` 钩子 |
-| Harmony 曾是硬依赖 | 改为可选，通过 `GenTypes.GetTypeInAnyAssembly` 反射解析 |
+| 工作区 1.7 分支 | 使用 Harmony 3 按补丁类注册通讯台菜单 |
 | `[DebugAction]` 在模组多的环境下不注册 | 改为自注册进 `Dialog_Debug.rootNode` |
 | 每个部件一次 `Graphics.DrawMesh` 开销大 | 改为烘焙成单张贴图，每船一次绘制调用 |
 

@@ -15,16 +15,16 @@
 	<modVersion>1.8.2</modVersion>
 	<url>https://github.com/IoIqq/TraderShips</url>
 
-	<!--
-		Harmony is deliberately NOT a modDependency for 1.7.
-		Replacing vanilla orbital traders is done by swapping IncidentDef.workerClass
-		in 1.7/Patches/OrbitalTrader.xml, so the core mod needs no dependencies at all.
-		Harmony is only used, reflectively and optionally, for the extra
-		"request trade ship" comms-console option. See Source/TraderShips.cs.
-
-		The 1.1~1.5 folders still bundle their own 0Harmony.dll, which is how the
-		original mod shipped. Those folders are untouched by the 1.7 port.
-	-->
+	<modDependenciesByVersion>
+		<v1.7>
+			<li>
+				<packageId>brrainz.harmony</packageId>
+				<displayName>Harmony</displayName>
+				<steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl>
+				<downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases</downloadUrl>
+			</li>
+		</v1.7>
+	</modDependenciesByVersion>
 	<loadAfter>
 		<li>brrainz.harmony</li>
 		<li>Ludeon.RimWorld.Royalty</li>

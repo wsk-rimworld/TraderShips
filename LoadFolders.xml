@@ -6,8 +6,7 @@
     <li>/</li> 表示根目录始终加载（About、Languages、Textures、Sounds 都在这里）。
     版本子目录只在对应游戏版本下加载，里面放各自编译好的 DLL 和 Def。
 
-    注意 1.1~1.5 的 Assemblies 里带 0Harmony.dll —— 那是旧版做法；
-    1.7 不再随包分发 Harmony，改为可选依赖。所以 1.7 目录里没有它。
+    1.1~1.5 自带 0Harmony.dll。工作区的 1.7 版本使用独立的 Harmony 3 模组。
   -->
   <v1.1>
     <li>/</li>
