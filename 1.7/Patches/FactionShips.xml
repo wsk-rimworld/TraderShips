@@ -16,28 +16,32 @@
   <!--
     帝国：只派自己的帝国商船。
 
-    注意这里分成两步：
-      PatchOperationAddModExtension 只能往「已存在的」<modExtensions> 里追加，
-      而原版 Empire 的 FactionDef 根本没有这个节点，直接 AddModExtension 会失败
-      （日志里就是那条 "PatchOperationAddModExtension(...Empire) failed"）。
-    所以先确保节点存在，再挂扩展。
+    原版 Empire 没有 <modExtensions>，但别的模组可能已经加过，两种情况分开处理。
   -->
-  <Operation Class="PatchOperationAdd" MayRequire="Ludeon.RimWorld.Royalty">
-    <xpath>Defs/FactionDef[defName="Empire" and not(modExtensions)]</xpath>
-    <value>
-      <modExtensions />
-    </value>
-  </Operation>
-
-  <Operation Class="PatchOperationAddModExtension" MayRequire="Ludeon.RimWorld.Royalty">
-    <xpath>Defs/FactionDef[defName="Empire"]</xpath>
-    <value>
-      <li Class="TraderShips.FactionShipExtension">
-        <shipKinds>
-          <li>Orbital_Empire</li>
-        </shipKinds>
-      </li>
-    </value>
+  <Operation Class="PatchOperationConditional" MayRequire="Ludeon.RimWorld.Royalty">
+    <xpath>Defs/FactionDef[defName="Empire"]/modExtensions</xpath>
+    <match Class="PatchOperationAdd">
+      <xpath>Defs/FactionDef[defName="Empire"]/modExtensions</xpath>
+      <value>
+        <li Class="TraderShips.FactionShipExtension">
+          <shipKinds>
+            <li>Orbital_Empire</li>
+          </shipKinds>
+        </li>
+      </value>
+    </match>
+    <nomatch Class="PatchOperationAdd">
+      <xpath>Defs/FactionDef[defName="Empire"]</xpath>
+      <value>
+        <modExtensions>
+          <li Class="TraderShips.FactionShipExtension">
+            <shipKinds>
+              <li>Orbital_Empire</li>
+            </shipKinds>
+          </li>
+        </modExtensions>
+      </value>
+    </nomatch>
   </Operation>
 
   <!-- 部落：新石器时代，没有贸易飞船 -->
